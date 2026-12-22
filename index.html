@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我的台股持股</title>
+<title>我的持股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -88,6 +88,20 @@ th.sortable.on .arr{opacity:1;color:var(--accent)}
 @media (prefers-reduced-motion: reduce){.livebadge i{animation:none}}
 .livenote{margin-left:8px;font-size:12px;color:var(--muted)}
 .livenote a{color:var(--accent);cursor:pointer}
+.mkt{display:inline-flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin:-4px 0 14px}
+.mkt button{background:var(--surface);border:0;padding:7px 18px;font:inherit;font-size:14px;color:var(--text-2);cursor:pointer}
+.mkt button.on{background:var(--accent);color:#fff;font-weight:500}
+.osbar{margin-bottom:12px}
+.osbar .seg button{padding:5px 14px;font-size:13px}
+#osYearSel{width:auto;padding:3px 8px;font-size:12px;border-radius:8px}
+#osYearSel.on{border-color:var(--accent);color:var(--text);font-weight:500}
+.card h2 #osRange{margin-left:auto}
+#osLegend button{background:none;border:1px solid transparent;border-radius:6px;padding:2px 6px;margin:-2px -6px;font:inherit;font-size:12px;color:var(--text-2);cursor:pointer}
+#osLegend button:hover{border-color:var(--border);color:var(--text)}
+#osLegend button[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.ccy{font-size:10.5px;color:var(--muted);margin-left:3px}
+#osBrokerEdit input,#osBrokerEdit select{padding:4px 6px;font-size:13px;min-width:70px}
+.risk-hi{color:var(--up);font-weight:500}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-2)}
 #cumLegend button{background:none;border:1px solid transparent;border-radius:6px;padding:2px 6px;margin:-2px -6px;font:inherit;font-size:12px;color:var(--text-2);cursor:pointer}
 #cumLegend button:hover{border-color:var(--border);color:var(--text)}
@@ -114,8 +128,9 @@ label.chk input{width:auto;margin:0}
 <div class="wrap">
   <header>
     <div>
-      <h1>我的台股持股</h1>
+      <h1>我的持股</h1>
       <div class="sub" id="asof">載入中…</div>
+      <div class="sub hidden" id="osAsof">載入中…</div>
     </div>
     <div class="row">
       <button class="btn" id="themeBtn" title="切換深淺色">◐</button>
@@ -123,6 +138,9 @@ label.chk input{width:auto;margin:0}
     </div>
   </header>
 
+  <nav class="mkt" id="mkt"><button data-m="tw" class="on">台股</button><button data-m="os">海外股</button></nav>
+
+  <div id="twView">
   <div id="notice" class="notice hidden"></div>
   <section class="kpis" id="kpis"></section>
 
@@ -250,6 +268,133 @@ label.chk input{width:auto;margin:0}
       <div class="row" style="margin-top:8px"><button class="btn primary" id="csvBtn">匯入</button><span class="hint" id="csvMsg"></span></div>
     </div>
   </section>
+  </div><!-- /twView -->
+
+  <!-- ===================================================== 海外股 -->
+  <div id="osView" class="hidden">
+    <div id="osNotice" class="notice hidden"></div>
+    <div class="row osbar">
+      <span class="seg" id="osScope"></span>
+      <span class="hint" id="osScopeHint"></span>
+    </div>
+    <section class="kpis" id="osKpis"></section>
+
+    <nav class="tabs" id="osTabs">
+      <button data-ot="overview" class="on">總覽</button>
+      <button data-ot="daily">每日損益</button>
+      <button data-ot="trades">交易紀錄</button>
+      <button data-ot="settings">券商與設定</button>
+    </nav>
+
+    <section data-op="overview">
+      <div class="card" id="osBrokerCard">
+        <h2>各券商帳戶 <span class="hint">保證金與維持率</span></h2>
+        <div class="tablewrap"><table id="osBrokerTable"></table></div>
+        <p class="hint" id="osBrokerHint" style="margin:8px 0 0"></p>
+      </div>
+      <div class="card">
+        <h2><span>累積報酬 vs 美股大盤</span>
+          <span class="seg" id="osRange">
+            <button data-r="22">1M</button><button data-r="66" class="on">3M</button><button data-r="132">6M</button><button data-r="ytd">YTD</button><button data-r="all">全部</button>
+          </span>
+          <select id="osYearSel" aria-label="選擇年份"><option value="">年份</option></select>
+        </h2>
+        <div class="row daterange">
+          <input type="date" id="osFrom" aria-label="起始日"><span class="hint">～</span><input type="date" id="osTo" aria-label="終止日">
+          <span class="hint">選日期即可自訂區間，以起始日收盤為 0%</span>
+        </div>
+        <div class="rangesum" id="osCumSummary"></div>
+        <div class="legend" id="osLegend">
+          <button type="button" data-s="p" aria-pressed="true"><i style="background:var(--s1)"></i><span id="osLegendP">我的海外持股（時間加權）</span></button>
+          <button type="button" data-s="spx" aria-pressed="true"><i style="background:var(--s2)"></i>S&amp;P 500</button>
+          <button type="button" data-s="ndx" aria-pressed="true"><i style="background:var(--s3)"></i>那斯達克</button>
+          <span class="hint">點選可隱藏／顯示</span>
+        </div>
+        <div class="chartbox"><canvas id="osCumChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>每日損益（美元）</h2>
+        <div class="chartbox short"><canvas id="osPnlChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>目前持股 <span class="hint" id="osHoldHint"></span></h2>
+        <div class="tablewrap"><table id="osHoldTable"></table></div>
+      </div>
+    </section>
+
+    <section data-op="daily" class="hidden">
+      <div class="card">
+        <h2>每日明細（美元） <button class="btn sm" id="osCsvDaily">下載 CSV</button></h2>
+        <div class="tablewrap" style="max-height:70vh"><table id="osDailyTable"></table></div>
+      </div>
+    </section>
+
+    <section data-op="trades" class="hidden">
+      <div class="card">
+        <h2 id="osFormTitle">新增交易</h2>
+        <form class="trade" id="osForm" autocomplete="off">
+          <label>日期<input type="date" name="date" required></label>
+          <label>券商<select name="broker"></select></label>
+          <label>類別
+            <select name="type">
+              <option value="buy">買進</option>
+              <option value="sell">賣出</option>
+              <option value="div">股利（實收）</option>
+              <option value="dep">入金</option>
+              <option value="wd">出金</option>
+              <option value="int">利息／隔夜費</option>
+              <option value="fee">其他費用</option>
+            </select>
+          </label>
+          <label data-of="mkt">市場
+            <select name="mkt"><option value="US">美股</option><option value="HK">港股</option><option value="JP">日股</option><option value="CN">A股</option></select>
+          </label>
+          <label data-of="sym">代號<input name="sym" placeholder="AAPL"></label>
+          <label data-of="shares">股數<input name="shares" type="number" min="0" step="any"></label>
+          <label data-of="price"><span>成交價（<span id="osCcy">USD</span>）</span><input name="price" type="number" min="0" step="any"></label>
+          <label data-of="lev">槓桿倍數<input name="lev" type="number" min="1" step="any" placeholder="1"></label>
+          <label data-of="fee">手續費（USD）<input name="fee" type="number" min="0" step="any" placeholder="0"></label>
+          <label data-of="fx" class="hidden"><span>匯率（1 美元兌，空白=自動）</span><input name="fx" type="number" min="0" step="any"></label>
+          <label data-of="amount" class="hidden">金額（USD）<input name="amount" type="number" min="0" step="any"></label>
+          <div class="row">
+            <button class="btn primary" type="submit" id="osSubmit">新增</button>
+            <button class="btn hidden" type="button" id="osCancelEdit">取消</button>
+          </div>
+        </form>
+        <p class="hint"><b id="osSymName" style="color:var(--text);font-weight:500"></b> <span id="osPreview"></span></p>
+      </div>
+      <div class="card">
+        <h2>全部交易 <span class="hint" id="osTradeCount"></span></h2>
+        <div class="tablewrap" style="max-height:60vh"><table id="osTradeTable"></table></div>
+      </div>
+    </section>
+
+    <section data-op="settings" class="hidden">
+      <div class="card">
+        <h2>券商 <button class="btn sm" id="osAddBroker">＋ 新增券商</button></h2>
+        <div class="tablewrap"><table id="osBrokerEdit"></table></div>
+        <p class="hint"><b>類型</b>：IB 型＝融資帳戶（現金可為負，負數就是借款），用「維持保證金率 × 持股市值」算維持保證金，淨值低於它會被追繳；eToro 型＝每筆部位有自己的槓桿倍數，投入金額就是保證金，虧損達投入金額時該部位會被平倉；現金型＝沒有槓桿。</p>
+        <p class="hint"><b>現金餘額（對帳單）</b>：填某一天券商 App 上顯示的現金餘額（IB 有融資時是負數）。網頁會自動推算期初資金，讓計算出的現金和你的帳戶一致；沒填的話，買進用的錢會被當成借款。</p>
+        <p class="hint"><b>融資年利率</b>：IB 的融資利率、eToro 槓桿部位的隔夜費，每天估算計入損益；記錄一筆「利息／隔夜費」後會以實際金額校正。</p>
+      </div>
+      <div class="card">
+        <h2>海外股設定</h2>
+        <form class="trade" id="osSetForm">
+          <label>績效起算日（空白 = 第一筆交易）<input name="trackFrom" type="date"></label>
+          <label>即時報價更新頻率（秒，最少 15）<input name="sec" type="number" min="15" step="1"></label>
+          <div><button class="btn primary" type="submit">儲存</button></div>
+        </form>
+        <p class="hint">報價來源為 Yahoo Finance，經由你在台股「設定與備份」填的即時報價網址（Cloudflare Worker）取得。美股為即時，港股、A 股約延遲 15 分鐘，日股約延遲 20 分鐘。所有金額以美元計，港幣、日圓、人民幣用當日匯率換算（含匯率損益）。</p>
+      </div>
+      <div class="card">
+        <h2>從 CSV 批次匯入</h2>
+        <p class="hint" style="margin-top:0">每行一筆：<span class="mono">日期,券商,類別,代號,股數,價格[,手續費,槓桿]</span>。類別：買／賣／息／入金／出金／利息／費用。股利、入金、出金、利息、費用的第 5 欄寫美元金額。代號可寫 AAPL、0700.HK、7203.T、600519.SS。</p>
+        <textarea id="osCsvIn" rows="6" placeholder="2026-01-02,IB,入金,,20000&#10;2026-01-05,IB,買,AAPL,50,185.2,1&#10;2026-01-06,IB,買,0700.HK,100,420,3&#10;2026-02-03,eToro,入金,,5000&#10;2026-02-03,eToro,買,NVDA,20,120,0,2&#10;2026-03-10,IB,息,AAPL,12.5&#10;2026-03-31,IB,利息,,35.2"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="osCsvBtn">匯入</button><span class="hint" id="osCsvMsg"></span></div>
+        <p class="hint">交易紀錄只存在這個瀏覽器。台股「設定與備份」的匯出／匯入 JSON 會一起備份海外股資料。</p>
+      </div>
+    </section>
+  </div><!-- /osView -->
 </div>
 
 <script>
@@ -796,14 +941,16 @@ Object.keys(DEFAULT_SET).forEach(k => SF[k].value = S[k]);
 SF.addEventListener("submit", e => { e.preventDefault(); Object.keys(DEFAULT_SET).forEach(k => S[k] = typeof DEFAULT_SET[k] === "string" ? SF[k].value : +SF[k].value); store.set(LS_SET, S); scheduleLive(); pollLive(false); renderAll(); alert("已儲存"); });
 
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
-$("#exportBtn").onclick = () => download(`持股交易備份_${new Date().toLocaleDateString("sv-SE")}.json`, JSON.stringify({ version: 1, settings: S, trades }, null, 1), "application/json");
+$("#exportBtn").onclick = () => download(`持股交易備份_${new Date().toLocaleDateString("sv-SE")}.json`, JSON.stringify({ version: 2, settings: S, trades, overseas: window.OS ? OS.exportData() : undefined }, null, 1), "application/json");
 $("#importFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const j = JSON.parse(await f.text());
     const list = Array.isArray(j) ? j : j.trades;
     if (!Array.isArray(list)) throw new Error("格式不符");
-    if (!confirm(`匯入 ${list.length} 筆交易，會取代目前的 ${trades.length} 筆。確定？`)) return;
+    const osN = j.overseas && Array.isArray(j.overseas.trades) ? j.overseas.trades.length : 0;
+    if (!confirm(`匯入台股 ${list.length} 筆交易${osN ? `、海外股 ${osN} 筆交易` : ""}，會取代目前的資料。確定？`)) return;
+    if (j.overseas && window.OS) OS.importData(j.overseas);
     trades = list.map(t => Object.assign({ id: uid() }, t)); store.set(LS_TRADES, trades);
     if (j.settings) { S = Object.assign({}, DEFAULT_SET, j.settings); store.set(LS_SET, S); Object.keys(DEFAULT_SET).forEach(k => SF[k].value = S[k]); }
     await loadStocks(); applyLive(); applyProvisional(); renderAll(); alert("匯入完成");
@@ -890,10 +1037,10 @@ function applyTheme(t) { if (t) document.documentElement.dataset.theme = t; else
 applyTheme(store.get(LS_THEME, null));
 $("#themeBtn").onclick = () => {
   const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  const t = dark ? "light" : "dark"; applyTheme(t); store.set(LS_THEME, t); renderCharts();
+  const t = dark ? "light" : "dark"; applyTheme(t); store.set(LS_THEME, t); renderCharts(); window.OS && OS.rerender();
 };
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => renderCharts());
-$("#reloadBtn").onclick = () => { D.stocks = {}; refresh(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { renderCharts(); window.OS && OS.rerender(); });
+$("#reloadBtn").onclick = () => { if (window.OS && OS.visible()) { OS.reload(); return; } D.stocks = {}; refresh(); };
 
 // ============================================================ 盤中即時報價
 let live = { date: null, time: null, quotes: {}, idx: {}, src: null, status: "off", err: "" };
@@ -1006,5 +1153,6 @@ refresh().then(() => { scheduleLive(); pollLive(false); });
 // 開著的分頁在收盤資料更新後（台灣時間 14:00–20:00）每 30 分鐘自動重抓
 setInterval(() => { const h = +new Date().toLocaleString("en-US", { timeZone: "Asia/Taipei", hour: "numeric", hour12: false }); if (h >= 14 && h <= 20 && !document.hidden) { D.stocks = {}; refresh(); } }, 30 * 60 * 1000);
 </script>
+<script src="overseas.js?v=1"></script>
 </body>
 </html>
